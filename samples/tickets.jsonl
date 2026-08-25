@@ -1,0 +1,10 @@
+{"id": "T-101", "subject": "Refund", "body": "I was charged 6 days ago and haven't used the product. Can I get a refund?", "customer_plan": "team"}
+{"id": "T-102", "subject": "Card declined", "body": "Our card was declined yesterday. Will our workspace be suspended and will we lose data?", "customer_plan": "team"}
+{"id": "T-103", "subject": "429 errors", "body": "We started getting 429 responses from the API this morning. What is the limit on Business and how should we back off?", "customer_plan": "business"}
+{"id": "T-104", "subject": "Extra seats", "body": "How much does it cost to add two more people to our Team workspace?", "customer_plan": "team"}
+{"id": "T-105", "subject": "Delete my data", "body": "Under GDPR I want all my personal data erased from your systems.", "customer_plan": "business"}
+{"id": "T-106", "subject": "Cancel", "body": "This is not working for us, I want to cancel my subscription today.", "customer_plan": "team"}
+{"id": "T-107", "subject": "SSO reset", "body": "A user on our SAML SSO workspace says the password reset email never arrives.", "customer_plan": "business"}
+{"id": "T-108", "subject": "Integration with Salesforce", "body": "Does Fluxo sync opportunities with Salesforce, and can we map custom fields?", "customer_plan": "business"}
+{"id": "T-109", "subject": "Duplicate webhooks", "body": "We are receiving the same webhook event twice. Is that expected?", "customer_plan": "team"}
+{"id": "T-110", "subject": "Chargeback", "body": "We disputed the charge with our bank already, please confirm.", "customer_plan": "team"}
