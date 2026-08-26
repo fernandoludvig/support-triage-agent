@@ -56,7 +56,7 @@ Four checks, all deterministic:
 |---|---|
 | `unknown_citation` | a section id the retriever never returned |
 | `no_citation` / `empty_answer` | an answer with nothing behind it |
-| `ungrounded_number` | **every number in the answer must appear in the cited text** — 14 days, 12 USD, 600 requests/min |
+| `ungrounded_number` | **every number in the answer must appear in the cited text or in the customer's own ticket** — 14 days, 12 USD, 600 requests/min |
 | `promised_action` | "I've refunded your payment" — the agent drafts, it does not act |
 
 The number check is the load-bearing one. Fabricated quantities are the failure mode
@@ -86,7 +86,8 @@ deciding it.
 
 ## Results on the sample set
 
-`samples/tickets.jsonl` — 10 tickets, five of which must not be auto-answered:
+`samples/tickets.jsonl` — 10 tickets, five of which must not be auto-answered.
+Run against the live API (`claude-opus-5`), 2026-08-26:
 
 ```
 deflected 5/10 (50%)
@@ -97,6 +98,34 @@ ESCALATE  T-102 no_kb_coverage           T-105 policy:legal_or_privacy
           T-106 policy:cancellation      T-108 no_kb_coverage
           T-110 policy:chargeback
 ```
+
+### What the first live run changed
+
+The suite was green before a single real API call. The first live run still found
+three defects — worth writing down, because they are the ones a stub agent
+structurally cannot produce:
+
+1. **The verifier rejected a correct answer.** Asked "I was charged 6 days ago",
+   the model replied "a charge from 6 days ago is inside the 14-day window". `6`
+   appears in no cited section, so it was flagged as fabricated. A number the
+   customer wrote is not a fabrication; the ticket now joins the grounding set.
+2. **`rstrip(".0")` was collapsing figures.** It strips a *character set*, not a
+   suffix, so `"10"` became `"1"` and `"100"` became `"1"`. Distinct numbers
+   compared equal and fabrications could pass as grounded — a hole in the check
+   that exists to catch exactly that.
+3. **The promise check missed the most common promise.** The model wrote "I've
+   passed this on so the refund can be processed" — it had done no such thing,
+   and the customer would have waited on it. The pattern required a space in
+   `i (have |'ve )`, which `I've` does not have, so it matched nothing.
+
+The prompt gained two rules from the same run: never claim to have routed a
+ticket, and **never compute a figure**. The second came from the model answering
+a "two more seats" question with `24 USD` — correct arithmetic, ungrounded
+string. Loosening the verifier to accept derived numbers would have reopened the
+hole it exists to close, so the agent quotes the per-seat price instead and lets
+the customer multiply.
+
+Each finding is pinned by a regression test.
 
 T-102 is the honest one. The docs *do* cover it (failed payments and dunning), but the
 customer wrote "declined" and "suspended" where the docs say "failed" and "read-only",
@@ -155,8 +184,16 @@ for the model on the API path.
   that inverts a rule without changing a number ("downgrades *are* prorated") passes.
   Catching that needs a second-model entailment check per claim, which is a real cost
   decision, not an oversight.
-- **The coverage threshold is tuned on 10 tickets.** It's a starting point, not a
-  calibration; re-running the sample set is how you'd move it.
-- **`ClaudeAgent` has not been run against the live API** — this machine has no
-  Anthropic credentials. Every layer around it is exercised by the suite; the API call
-  itself is written against the current SDK surface but is unverified.
+- **The coverage gate partly measures ticket verbosity, not coverage.** The same
+  seat-pricing question scores 1.01 with a subject line and 0.42 without, retrieving
+  the identical section both times — so the terse version is escalated for "no
+  coverage" when coverage is perfect. Two replacements were tried and rejected: an
+  IDF-weighted term-coverage signal separated no better (a covered ticket and an
+  off-topic one both scored 0.13), and dropping the gate to a permissive pre-filter
+  separated better but moved the one decision `verify.py` cannot backstop into the
+  model — the verifier checks numbers, citations and promises, not topical fit, so an
+  off-topic ticket answered from a wrong-but-retrieved section passes every check. A
+  gate that over-escalates is the cheaper error. The real fix is a dedicated relevance
+  judge over the retrieved chunks, which is a cost decision.
+- **The coverage threshold is tuned on 10 tickets.** A starting point, not a
+  calibration.

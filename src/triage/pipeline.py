@@ -60,7 +60,7 @@ class Triage:
             )
 
         draft = self.agent.draft(ticket, retrieved)
-        failures = verify(draft, retrieved)
+        failures = verify(draft, retrieved, ticket_text=query)
 
         if failures:
             return Decision(
