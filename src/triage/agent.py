@@ -19,7 +19,10 @@ from typing import Protocol
 
 from .schemas import AgentDraft, Action, Retrieved, Ticket
 
-MODEL = "claude-opus-5"
+MODEL = "claude-opus-5-5"
+
+#: Models that accept the server-side refusal fallback; others (Haiku 5.5) reject it.
+_FALLBACK_MODELS = {"claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5", "claude-fable-5-2", "claude-fable-5-1"}
 
 SYSTEM = """You are a support triage agent for Fluxo, a B2B SaaS product.
 
@@ -89,8 +92,13 @@ class ClaudeAgent:
 
         self.model = model
         self.client = client or anthropic.Anthropic()
+        self.last_usage: tuple[int, int] = (0, 0)  # (input, output) tokens of the last call
 
     def draft(self, ticket: Ticket, retrieved: list[Retrieved]) -> AgentDraft:
+        extra = {}
+        if self.model in _FALLBACK_MODELS:
+            # Route around a safety refusal instead of failing the ticket.
+            extra = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
         response = self.client.beta.messages.create(
             model=self.model,
             max_tokens=16000,
@@ -98,10 +106,9 @@ class ClaudeAgent:
             messages=[{"role": "user", "content": build_prompt(ticket, retrieved)}],
             thinking={"type": "adaptive"},
             output_config={"format": {"type": "json_schema", "schema": DRAFT_SCHEMA}},
-            # Route around a safety refusal instead of failing the ticket.
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
+            **extra,
         )
+        self.last_usage = (response.usage.input_tokens, response.usage.output_tokens)
 
         if response.stop_reason == "refusal":
             category = getattr(response.stop_details, "category", None)

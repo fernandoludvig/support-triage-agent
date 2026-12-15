@@ -11,6 +11,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "httpx", "uvicorn"]
+bench = ["openai>=3.69", "google-genai>=3.9"]
 
 [project.scripts]
 triage = "triage.cli:main"
